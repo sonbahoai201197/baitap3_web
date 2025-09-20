@@ -1,63 +1,38 @@
 package vn.iotstar.controllers;
 
 import java.io.IOException;
-import java.io.PrintWriter;
+
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
-import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 
-@WebServlet(urlPatterns = {"/hello"})
+import vn.iotstar.models.User;
+
+@WebServlet("/hello")  // URL để truy cập servlet này
 public class HelloServlet extends HttpServlet {
+    private static final long serialVersionUID = 1L;
+
+    // Hàm GET mặc định khi người dùng truy cập /hello
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp)
             throws ServletException, IOException {
 
-        resp.setContentType("text/html; charset=UTF-8");
+        // Lấy session hiện tại (nếu chưa có thì tạo mới = true)
+        HttpSession session = req.getSession(false); // false = không tạo mới nếu chưa có
 
-        // 1) Thử lấy user từ session (không tạo session mới)
-        HttpSession session = req.getSession(false);
-        String name = null;
-        if (session != null) {
-            Object u = session.getAttribute("user");
-            if (u != null) {
-                name = u.toString();
-            }
-        }
+        // Kiểm tra user trong session (do LoginController set khi đăng nhập thành công)
+        User u = (session != null) ? (User) session.getAttribute("user") : null;
 
-        // 2) Nếu không có trong session -> thử đọc cookie (remember me)
-        if (name == null) {
-            Cookie[] cookies = req.getCookies();
-            if (cookies != null) {
-                for (Cookie c : cookies) {
-                    if ("username".equals(c.getName())) {
-                        name = c.getValue();
-                        // tạo session mới từ cookie để người dùng không bị kick ngay
-                        HttpSession newSession = req.getSession(true);
-                        newSession.setAttribute("user", name);
-                        newSession.setMaxInactiveInterval(30 * 60);
-                        break;
-                    }
-                }
-            }
-        }
-
-        // 3) Nếu vẫn null -> quay về login
-        if (name == null || name.isEmpty()) {
+        if (u == null) {
+            // Nếu chưa login thì redirect về trang login
             resp.sendRedirect(req.getContextPath() + "/login");
-            return;
-        }
-
-        // 4) Hiển thị chào và link logout
-        try (PrintWriter out = resp.getWriter()) {
-            out.println("<!DOCTYPE html><html><head><meta charset='UTF-8'>");
-            out.println("<title>Hello</title></head><body>");
-            out.println("<h1>Xin chào, " + name + "</h1>");
-            out.println("<p><a href='" + req.getContextPath() + "/logout'>Đăng xuất</a></p>");
-            out.println("</body></html>");
+        } else {
+            // Nếu đã login thì forward sang hello.jsp để hiển thị thông tin
+            req.setAttribute("user", u); // đính kèm user để JSP dùng EL hiển thị
+            req.getRequestDispatcher("/views/hello.jsp").forward(req, resp);
         }
     }
 }
